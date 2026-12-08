@@ -1,0 +1,50 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      # Garde la même clé de signature d'un build à l'autre (sinon il faut désinstaller avant chaque mise à jour).
+      - name: Restore signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: prono-ia-debug-keystore-v1
+
+      - name: Build
+        run: gradle assembleRelease --no-daemon
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk PronoIA.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PronoIA-apk
+          path: PronoIA.apk
+
+      - name: Publish release (téléchargeable depuis le téléphone)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.0.${{ github.run_number }}" PronoIA.apk \
+            --title "Prono IA build ${{ github.run_number }}" \
+            --notes "APK prêt à installer."
